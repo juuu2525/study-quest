@@ -155,7 +155,7 @@ const fresh = () => ({cat:'',topics:[],owned:['milk'],worn:[],theme:'milk',exam:
 
 const day = () => {const n=new Date();return Math.round(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())/864e5)};
 const esc = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S = fresh(), filter = 'todo', query = '', limit = 30, bulk = false, editExam = false, shopCat = 'head', tab = 'home', open = 0, msg = '', popup = '', leveled = false, examShow = false, saveOk = true, audio = null, lock = null;
+let S = fresh(), filter = 'todo', query = '', limit = 30, bulk = false, editExam = false, shopCat = 'head', tab = 'home', open = 0, msg = '', popup = '', leveled = false, examShow = false, miniClosed = false, saveOk = true, audio = null, lock = null;
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); } catch(e) { saveOk = false; }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); saveOk = true; } catch(e) { saveOk = false; } }
 
@@ -287,7 +287,7 @@ ${examHtml()}
 <div class="card col"><div class="card small pink" role="status">${esc(say)}</div><button data-a="pet" aria-label="Pet your cat" style="background:transparent;padding:0;display:flex;justify-content:center">${catSvg(320,S.worn,true)}</button>
 <div class="row between"><span>${esc(S.cat)} · Level ${level()}</span><span class="muted">${S.streak}-day streak${S.sick?' · recovery '+S.heal+'/3':''}</span></div>
 <div class="bar"><i style="width:${lv().x/lv().need*100}%"></i></div><div class="muted">${lv().need-lv().x} XP to level ${level()+1}</div>${restHtml()}</div>
-<div class="card small" style="border:2px dashed var(--deep)">A note for you: ${esc(NOTE)}</div>
+<div class="card small" style="border:2px dashed var(--deep)">${esc(NOTE)}</div>
 </div><div class="col">
 <form class="card col" data-f="topic" style="background:var(--deep);color:#fff"><div class="row between"><label for="topicinput">Add a topic from your booklet</label><span class="small">${S.charges?'2× XP ready: '+S.charges:'Adding gives 2×'}</span></div><div class="row"><input name="v" id="topicinput" placeholder="Type a topic" maxlength="120" style="color:var(--ink)"><button style="background:#FFE066;color:var(--ink)">Add</button></div></form>
 <div class="col" style="gap:4px"><div class="row between small"><span>Topics done: ${S.topics.filter(t=>t.done).length} of ${S.topics.length}</span><span>${pct}%</span></div><div class="bar"><i style="width:${pct}%;background:#9C27B0"></i></div></div>
@@ -324,7 +324,6 @@ function goalsHtml(){
 ${next.map(g=>`<div class="card col" style="gap:6px"><div class="row between"><span>${g.name}</span><span class="muted">+${g.coins} coins</span></div><div class="bar"><i style="width:${Math.min(100,count(g.kind)/g.n*100)}%"></i></div><div class="muted">${Math.min(count(g.kind),g.n)} of ${g.n}</div></div>`).join('')}
 ${won.length?'<h2>Reached</h2>'+won.map(g=>`<div class="card pink row between"><span>${g.name}</span><span>✓</span></div>`).join(''):''}
 <div class="card small">Subtopic: 10 XP and 5 coins. Finished topic: 25 XP (50 with boost) and 20 coins. Level up: 25 coins. Focus session of 15 minutes or more: 10 coins. After 2 days with no review, your cat gets sick until you check off 3 items.</div>
-${notesHtml()}
 <div class="card col"><h2>Backup</h2><div class="small">This device keeps its own progress. Copy a code now and then to stay safe, or to move to another device.</div>
 <button data-a="backup">Copy my backup code</button><textarea id="code" rows="3" placeholder="Paste a backup code here" aria-label="Backup code"></textarea><button class="light" data-a="restore">Restore from this code</button></div>`;
 }
@@ -350,20 +349,15 @@ fetch('messages.txt', {cache:'no-cache'}).then(r => r.ok ? r.text() : '').then(t
  const exam = lines.filter(x=>/^EXAM:/i.test(x)).map(x=>x.slice(5).trim()).join('\n');
  if (exam) EXAM_NOTE = exam;
  NOTES = lines.filter(x=>!/^EXAM:/i.test(x));
- if (S.cat && (popup || examShow || tab==='goals')) render();
+ if (S.cat && (popup || examShow)) render();
 }).catch(()=>{});
-function notesHtml(){
- const got = [];
- for (let l=S.seenLevel; l>=2 && NOTES.length; l--) got.push(`<div class="card" style="border:2px dashed var(--deep)"><div class="muted">Level ${l}</div>${esc(noteFor(l))}</div>`);
- return got.length ? '<h2>Notes from me</h2>'+got.join('') : '';
-}
 function examPopupHtml(){
  const bits = Array.from({length:40}, (_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${(i%10)*.12}s;color:${['#FFE066','#FF6FA5','#fff','#B48CFF'][i%4]}">${i%3?'♥':'✿'}</i>`).join('');
  return `<div class="modal up"><div class="confetti" aria-hidden="true">${bits}</div><div class="card" role="dialog" aria-label="Exam day"><div class="party">${catSvg(170,['grad','gown'],false,'Your cat in a graduation gown',false)}</div><h1 class="shine">Exam day!</h1><div class="card pink" style="white-space:pre-line">${esc(EXAM_NOTE)}</div><button data-a="examdone">I am ready</button></div></div>`;
 }
 function popupHtml(){
  const bits = Array.from({length: leveled?40:18}, (_,i)=>`<i style="left:${(i*37)%100}%;animation-delay:${(i%10)*.12}s;animation-duration:${2.2+(i%5)*.3}s;color:${['#FFE066','#FF6FA5','#fff','#B48CFF'][i%4]}">${i%3?'♥':'✿'}</i>`).join('');
- return `<div class="modal ${leveled?'up':''}"><div class="confetti" aria-hidden="true">${bits}</div><div class="card" role="dialog" aria-label="${leveled?'Level up':'Goal reached'}">${leveled?`<div class="party">${catSvg(150)}</div><h1 class="shine">Level up!</h1><div class="badge">Level ${level()}</div>`:'<h1>Yay!</h1>'}<div>${esc(popup)}</div>${leveled&&noteFor(level())?`<div class="card pink"><div class="muted">A note from me</div>${esc(noteFor(level()))}</div>`:''}<button data-a="close">Keep going</button></div></div>`;
+ return `<div class="modal ${leveled?'up':''}"><div class="confetti" aria-hidden="true">${bits}</div><div class="card" role="dialog" aria-label="${leveled?'Level up':'Goal reached'}">${leveled?`<div class="party">${catSvg(150)}</div><h1 class="shine">Level up!</h1><div class="badge">Level ${level()}</div>`:'<h1>Yay!</h1>'}<div>${esc(popup)}</div>${leveled&&noteFor(level())?`<div class="card pink">${esc(noteFor(level()))}</div>`:''}<button data-a="close">Keep going</button></div></div>`;
 }
 function paint(){
  const t = THEMES.find(x=>x.key===S.theme) || THEMES[0];
@@ -378,7 +372,7 @@ function render(){
   return;
  }
  app.innerHTML = `<main>${!saveOk?'<div class="card pink">Saving is off in this browser. Turn off Private Browsing.</div>':''}${tab==='home'?homeHtml():tab==='shop'?shopHtml():tab==='goals'?goalsHtml():timerHtml()}</main>
-${tab!=='timer'&&active()?`<div id="mini"><span class="grow">${modeName()} <span class="time" data-clock>${clock(left())}</span></span><button data-a="toggle">${S.timer.end?'Pause':'Start'}</button><button data-a="tab" data-k="timer">Open</button></div>`:''}
+${tab!=='timer'&&active()&&!miniClosed?`<div id="mini"><span class="grow">${modeName()} <span class="time" data-clock>${clock(left())}</span></span><button data-a="toggle">${S.timer.end?'Pause':'Start'}</button><button data-a="tab" data-k="timer">Open</button><button data-a="closemini" aria-label="Close mini player" style="padding:0;width:44px;flex:none">✕</button></div>`:''}
 <nav>${[['home','Study'],['timer','Timer'],['shop','Shop'],['goals','Goals']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-a="tab" data-k="${k}">${l}</button>`).join('')}</nav>
 ${examShow?examPopupHtml():popup?popupHtml():''}`;
 }
@@ -440,7 +434,9 @@ const actions = {
  more: () => { limit+=30; },
  bulk: () => { bulk=!bulk; },
  pet: () => { const say=['Purrr...','Meow! I like that.','Study with me?','Head pats! Thank you.']; msg = S.sick ? 'Mew... a little review would help me.' : say[Math.floor(Math.random()*say.length)]; },
+ closemini: () => { miniClosed=true; },
  toggle: () => { const T=S.timer;
+  if (!T.end) miniClosed=false;
   if (T.end) { T.left=left(); T.end=0; awake(false); }
   else { try { audio = audio || new (window.AudioContext||window.webkitAudioContext)(); audio.resume(); } catch(e) {} T.end=Date.now()+T.left*1000; awake(true); } },
  reset: () => setMode(S.timer.mode),
